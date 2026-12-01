@@ -34,6 +34,7 @@ import org.openjdk.skara.test.TestHostedRepository;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -103,7 +104,8 @@ class MailingListBridgeBotFactoryTest {
                               "email": "test_email1@test.org"
                             }
                           ],
-                          "branchname":"dev"
+                          "branchname":"dev",
+                          "ignoredbranches": ["foo.*", "bar(-baz)?"]
                         },
                         {
                           "repository": "repo4",
@@ -201,6 +203,8 @@ class MailingListBridgeBotFactoryTest {
             assertEquals(Duration.ofMinutes(2), mailingListBridgeBot1.cooldown());
             assertFalse(mailingListBridgeBot1.repoInSubject());
             assertEquals("dev", mailingListBridgeBot1.branchInSubject().toString());
+            assertEquals(List.of("foo.*", "bar(-baz)?"),
+                    mailingListBridgeBot1.ignoredBranches().stream().map(Pattern::pattern).toList());
             MailingListServer bridgeBot1MailingListServer = mailingListBridgeBot1.mailingListServer();
             assertTrue(bridgeBot1MailingListServer.getClass().getName().contains("Mailman2"));
 
@@ -220,6 +224,7 @@ class MailingListBridgeBotFactoryTest {
             assertEquals("https://bugs.test.org/browse/", mailingListBridgeBot2.issueTracker().toString());
             assertEquals(Duration.ofMinutes(2), mailingListBridgeBot2.cooldown());
             assertTrue(mailingListBridgeBot2.repoInSubject());
+            assertTrue(mailingListBridgeBot2.ignoredBranches().isEmpty());
             MailingListServer bridgeBot2MailingListServer = mailingListBridgeBot2.mailingListServer();
             assertTrue(bridgeBot2MailingListServer.getClass().getName().contains("Mailman2"));
 
