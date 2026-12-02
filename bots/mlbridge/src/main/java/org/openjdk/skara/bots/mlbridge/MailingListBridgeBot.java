@@ -44,7 +44,7 @@ public class MailingListBridgeBot implements Bot {
     private final List<MailingListConfiguration> lists;
     private final Set<String> ignoredUsers;
     private final Set<Pattern> ignoredComments;
-    private final List<Pattern> ignoredBranches;
+    private final List<Pattern> branches;
     private final WebrevStorage webrevStorage;
     private final Set<String> readyLabels;
     private final Map<String, Pattern> readyComments;
@@ -64,7 +64,7 @@ public class MailingListBridgeBot implements Bot {
 
     MailingListBridgeBot(EmailAddress from, HostedRepository repo, HostedRepository archive, String archiveRef,
                          HostedRepository censusRepo, String censusRef, List<MailingListConfiguration> lists,
-                         Set<String> ignoredUsers, Set<Pattern> ignoredComments, List<Pattern> ignoredBranches,
+                         Set<String> ignoredUsers, Set<Pattern> ignoredComments, List<Pattern> branches,
                          HostedRepository webrevStorageHTMLRepository, HostedRepository webrevStorageJSONRepository,
                          String webrevStorageRef, Path webrevStorageBase, URI webrevStorageBaseUri,
                          boolean webrevGenerateHTML, boolean webrevGenerateJSON, Set<String> readyLabels,
@@ -80,7 +80,7 @@ public class MailingListBridgeBot implements Bot {
         this.lists = lists;
         this.ignoredUsers = ignoredUsers;
         this.ignoredComments = ignoredComments;
-        this.ignoredBranches = ignoredBranches;
+        this.branches = branches;
         this.readyLabels = readyLabels;
         this.readyComments = readyComments;
         this.headers = headers;
@@ -149,8 +149,8 @@ public class MailingListBridgeBot implements Bot {
         return ignoredComments;
     }
 
-    List<Pattern> ignoredBranches() {
-        return ignoredBranches;
+    List<Pattern> branches() {
+        return branches;
     }
 
     WebrevStorage webrevStorage() {
@@ -207,7 +207,7 @@ public class MailingListBridgeBot implements Bot {
 
         List<PullRequest> prs = poller.updatedPullRequests();
         prs.stream()
-                .filter(pr -> ignoredBranches.stream().noneMatch(pattern -> pattern.matcher(pr.targetRef()).matches()))
+                .filter(pr -> branches.stream().anyMatch(pattern -> pattern.matcher(pr.targetRef()).matches()))
                 .map(pr -> new ArchiveWorkItem(pr, this,
                         e -> poller.retryPullRequest(pr),
                         r -> poller.quarantinePullRequest(pr, r)))

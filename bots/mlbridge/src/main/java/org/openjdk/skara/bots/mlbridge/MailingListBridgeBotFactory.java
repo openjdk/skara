@@ -194,8 +194,8 @@ public class MailingListBridgeBotFactory implements BotFactory {
             if (repoConfig.contains("branchname")) {
                 botBuilder.branchInSubject(Pattern.compile(repoConfig.get("branchname").asString()));
             }
-            if (repoConfig.contains("ignoredbranches")) {
-                botBuilder.ignoredBranches(repoConfig.get("ignoredbranches").stream()
+            if (repoConfig.contains("branches")) {
+                botBuilder.branches(repoConfig.get("branches").stream()
                         .map(JSONValue::asString)
                         .map(Pattern::compile)
                         .toList());

@@ -2705,7 +2705,7 @@ class MailingListBridgeBotTests {
     }
 
     @Test
-    void branchPrefixAndIgnoredBranches(TestInfo testInfo) throws IOException {
+    void branchPrefixAndBranchFiltering(TestInfo testInfo) throws IOException {
         try (var credentials = new HostCredentials(testInfo);
              var tempFolder = new TemporaryDirectory();
              var archiveFolder = new TemporaryDirectory();
@@ -2730,7 +2730,7 @@ class MailingListBridgeBotTests {
                                             .webrevStorageBaseUri(webrevServer.uri())
                                             .issueTracker(URIBuilder.base("http://issues.test/browse/").build())
                                             .branchInSubject(Pattern.compile(".*"))
-                                            .ignoredBranches(List.of(Pattern.compile("foo.*"), Pattern.compile("bar(-baz)?")))
+                                            .branches(List.of(Pattern.compile("foo.*"), Pattern.compile("bar(-baz)?")))
                                             .mailingListServer(mailmanServer)
                                             .build();
 
@@ -2747,29 +2747,30 @@ class MailingListBridgeBotTests {
             var editHash = CheckableRepository.appendAndCommit(localRepo, "A simple change",
                     "Change msg\n\nWith several lines");
             localRepo.push(editHash, author.authenticatedUrl(), "edit", true);
-            var pr = credentials.createPullRequest(archive, "foo-test", "edit", "1234: This is a pull request");
+            var pr = credentials.createPullRequest(archive, "bar-other", "edit", "1234: This is a pull request");
             pr.setBody("This is a PR");
 
-            // Ignored branches must not generate archive work or initial RFR mail.
+            // A partial regex match must not generate archive work or initial RFR mail.
             TestBotRunner.runPeriodicItems(mlBot, item -> assertFalse(item instanceof ArchiveWorkItem));
             assertThrows(RuntimeException.class, () -> listServer.processIncoming(Duration.ofMillis(1)));
 
-            pr.setTargetRef("bar-other");
+            pr.setTargetRef("foo-test");
             TestBotRunner.runPeriodicItems(mlBot);
             listServer.processIncoming();
 
+            pr.setTargetRef("bar-baz");
             pr.addComment("Looks good!");
             TestBotRunner.runPeriodicItems(mlBot);
             listServer.processIncoming();
 
             // Check the archive
             Repository.materialize(archiveFolder.path(), archive.authenticatedUrl(), "master");
-            assertTrue(archiveContains(archiveFolder.path(), "Subject: \\[bar-other\\] RFR: "));
-            assertTrue(archiveContains(archiveFolder.path(), "Subject: Re: \\[bar-other\\] RFR: "));
+            assertTrue(archiveContains(archiveFolder.path(), "Subject: \\[foo-test\\] RFR: "));
+            assertTrue(archiveContains(archiveFolder.path(), "Subject: Re: \\[bar-baz\\] RFR: "));
 
-            // Existing threads must also stop receiving mail on an ignored branch.
+            // Existing threads must also stop receiving mail on a branch outside the allow list.
             var sentContents = archiveContents(archiveFolder.path(), pr.id()).orElseThrow();
-            pr.setTargetRef("bar-baz");
+            pr.setTargetRef("bar-other");
             pr.addComment("This should be suppressed");
             TestBotRunner.runPeriodicItems(mlBot, item -> assertFalse(item instanceof ArchiveWorkItem));
             assertThrows(RuntimeException.class, () -> listServer.processIncoming(Duration.ofMillis(1)));

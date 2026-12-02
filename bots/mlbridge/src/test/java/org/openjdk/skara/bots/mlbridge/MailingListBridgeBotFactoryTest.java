@@ -105,7 +105,7 @@ class MailingListBridgeBotFactoryTest {
                             }
                           ],
                           "branchname":"dev",
-                          "ignoredbranches": ["foo.*", "bar(-baz)?"]
+                          "branches": ["foo.*", "bar(-baz)?"]
                         },
                         {
                           "repository": "repo4",
@@ -204,7 +204,7 @@ class MailingListBridgeBotFactoryTest {
             assertFalse(mailingListBridgeBot1.repoInSubject());
             assertEquals("dev", mailingListBridgeBot1.branchInSubject().toString());
             assertEquals(List.of("foo.*", "bar(-baz)?"),
-                    mailingListBridgeBot1.ignoredBranches().stream().map(Pattern::pattern).toList());
+                    mailingListBridgeBot1.branches().stream().map(Pattern::pattern).toList());
             MailingListServer bridgeBot1MailingListServer = mailingListBridgeBot1.mailingListServer();
             assertTrue(bridgeBot1MailingListServer.getClass().getName().contains("Mailman2"));
 
@@ -224,7 +224,8 @@ class MailingListBridgeBotFactoryTest {
             assertEquals("https://bugs.test.org/browse/", mailingListBridgeBot2.issueTracker().toString());
             assertEquals(Duration.ofMinutes(2), mailingListBridgeBot2.cooldown());
             assertTrue(mailingListBridgeBot2.repoInSubject());
-            assertTrue(mailingListBridgeBot2.ignoredBranches().isEmpty());
+            assertEquals(List.of(".*"),
+                    mailingListBridgeBot2.branches().stream().map(Pattern::pattern).toList());
             MailingListServer bridgeBot2MailingListServer = mailingListBridgeBot2.mailingListServer();
             assertTrue(bridgeBot2MailingListServer.getClass().getName().contains("Mailman2"));
 
