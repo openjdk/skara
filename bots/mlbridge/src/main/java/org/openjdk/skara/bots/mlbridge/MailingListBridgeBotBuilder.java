@@ -44,6 +44,7 @@ public class MailingListBridgeBotBuilder {
     private List<MailingListConfiguration> lists;
     private Set<String> ignoredUsers = Set.of();
     private Set<Pattern> ignoredComments = Set.of();
+    private List<Pattern> branches = List.of(Pattern.compile(".*"));
     private HostedRepository webrevStorageHTMLRepository;
     private HostedRepository webrevStorageJSONRepository;
     private String webrevStorageRef;
@@ -107,6 +108,11 @@ public class MailingListBridgeBotBuilder {
 
     public MailingListBridgeBotBuilder ignoredComments(Set<Pattern> ignoredComments) {
         this.ignoredComments = ignoredComments;
+        return this;
+    }
+
+    public MailingListBridgeBotBuilder branches(List<Pattern> branches) {
+        this.branches = branches;
         return this;
     }
 
@@ -197,7 +203,7 @@ public class MailingListBridgeBotBuilder {
 
     public MailingListBridgeBot build() {
         return new MailingListBridgeBot(from, repo, archive, archiveRef, censusRepo, censusRef, lists,
-                                        ignoredUsers, ignoredComments,
+                                        ignoredUsers, ignoredComments, branches,
                                         webrevStorageHTMLRepository, webrevStorageJSONRepository, webrevStorageRef,
                                         webrevStorageBase, webrevStorageBaseUri, webrevGenerateHTML, webrevGenerateJSON,
                                         readyLabels, readyComments, issueTracker, headers,

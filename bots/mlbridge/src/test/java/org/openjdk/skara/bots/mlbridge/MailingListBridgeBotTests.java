@@ -2705,7 +2705,7 @@ class MailingListBridgeBotTests {
     }
 
     @Test
-    void branchPrefix(TestInfo testInfo) throws IOException {
+    void branchPrefixAndBranchFiltering(TestInfo testInfo) throws IOException {
         try (var credentials = new HostCredentials(testInfo);
              var tempFolder = new TemporaryDirectory();
              var archiveFolder = new TemporaryDirectory();
@@ -2730,6 +2730,7 @@ class MailingListBridgeBotTests {
                                             .webrevStorageBaseUri(webrevServer.uri())
                                             .issueTracker(URIBuilder.base("http://issues.test/browse/").build())
                                             .branchInSubject(Pattern.compile(".*"))
+                                            .branches(List.of(Pattern.compile("foo.*"), Pattern.compile("bar(-baz)?")))
                                             .mailingListServer(mailmanServer)
                                             .build();
 
@@ -2737,27 +2738,44 @@ class MailingListBridgeBotTests {
             var localRepo = CheckableRepository.init(tempFolder.path(), author.repositoryType());
             var masterHash = localRepo.resolve("master").orElseThrow();
             localRepo.push(masterHash, author.authenticatedUrl(), "master", true);
+            localRepo.push(masterHash, author.authenticatedUrl(), "foo-test", true);
+            localRepo.push(masterHash, author.authenticatedUrl(), "bar-other", true);
+            localRepo.push(masterHash, author.authenticatedUrl(), "bar-baz", true);
             localRepo.push(masterHash, archive.authenticatedUrl(), "webrev", true);
 
             // Make a change with a corresponding PR
             var editHash = CheckableRepository.appendAndCommit(localRepo, "A simple change",
-                                                               "Change msg\n\nWith several lines");
+                    "Change msg\n\nWith several lines");
             localRepo.push(editHash, author.authenticatedUrl(), "edit", true);
-            var pr = credentials.createPullRequest(archive, "master", "edit", "1234: This is a pull request");
+            var pr = credentials.createPullRequest(archive, "bar-other", "edit", "1234: This is a pull request");
             pr.setBody("This is a PR");
 
-            // Run an archive pass
+            // A partial regex match must not generate archive work or initial RFR mail.
+            TestBotRunner.runPeriodicItems(mlBot, item -> assertFalse(item instanceof ArchiveWorkItem));
+            assertThrows(RuntimeException.class, () -> listServer.processIncoming(Duration.ofMillis(1)));
+
+            pr.setTargetRef("foo-test");
             TestBotRunner.runPeriodicItems(mlBot);
             listServer.processIncoming();
 
+            pr.setTargetRef("bar-baz");
             pr.addComment("Looks good!");
             TestBotRunner.runPeriodicItems(mlBot);
             listServer.processIncoming();
 
             // Check the archive
             Repository.materialize(archiveFolder.path(), archive.authenticatedUrl(), "master");
-            assertTrue(archiveContains(archiveFolder.path(), "Subject: \\[master\\] RFR: "));
-            assertTrue(archiveContains(archiveFolder.path(), "Subject: Re: \\[master\\] RFR: "));
+            assertTrue(archiveContains(archiveFolder.path(), "Subject: \\[foo-test\\] RFR: "));
+            assertTrue(archiveContains(archiveFolder.path(), "Subject: Re: \\[bar-baz\\] RFR: "));
+
+            // Existing threads must also stop receiving mail on a branch outside the allow list.
+            var sentContents = archiveContents(archiveFolder.path(), pr.id()).orElseThrow();
+            pr.setTargetRef("bar-other");
+            pr.addComment("This should be suppressed");
+            TestBotRunner.runPeriodicItems(mlBot, item -> assertFalse(item instanceof ArchiveWorkItem));
+            assertThrows(RuntimeException.class, () -> listServer.processIncoming(Duration.ofMillis(1)));
+            Repository.materialize(archiveFolder.path(), archive.authenticatedUrl(), "master");
+            assertEquals(sentContents, archiveContents(archiveFolder.path(), pr.id()).orElseThrow());
         }
     }
 
