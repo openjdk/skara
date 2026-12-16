@@ -102,7 +102,7 @@ public class TrailerCommand implements CommandHandler {
         return patterns.stream().anyMatch(p -> p.matcher(value).matches());
     }
 
-    private static boolean isValidValue(TrailerConfig config, String value) {
+    static boolean isValidValue(TrailerConfig config, String value) {
         return switch (config.type()) {
             case SINGLE -> matchesAnyPattern(value, config.values());
             case LIST -> Arrays.stream(value.split(",", -1))

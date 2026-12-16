@@ -124,6 +124,20 @@ public class TrailersTests {
     }
 
     @Test
+    public void multipleMarkersInOneComment() {
+        var bot = new HostUser.Builder().id(17).build();
+        var body = String.join("\n", Trailers.setTrailerMarker("Trailer-1", "First"),
+                Trailers.setTrailerMarker("Trailer-2", "Second"),
+                Trailers.removeTrailerMarker("Trailer-1"));
+        var comment = new Comment("1", body, bot, null, null);
+
+        var trailers = Trailers.trailers(bot, List.of(comment));
+        assertEquals(1, trailers.size());
+        assertEquals("Trailer-2", trailers.getFirst().key());
+        assertEquals("Second", trailers.getFirst().value());
+    }
+
+    @Test
     public void commandSet(TestInfo testInfo) throws IOException {
         try (var credentials = new HostCredentials(testInfo)) {
             var repo = (TestHostedRepository) credentials.getHostedRepository(FAKE_REPO);

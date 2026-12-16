@@ -24,7 +24,6 @@ package org.openjdk.skara.bots.pr;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.openjdk.skara.host.HostUser;
 import org.openjdk.skara.issuetracker.Comment;
@@ -48,11 +47,10 @@ class Trailers {
     static List<CommitMessage.CustomTrailer> trailers(HostUser botUser, List<Comment> comments) {
         var trailerActions = comments.stream()
                 .filter(comment -> comment.author().equals(botUser))
-                .map(comment -> MARKER_PATTERN.matcher(comment.body()))
-                .filter(Matcher::find)
+                .flatMap(comment -> MARKER_PATTERN.matcher(comment.body()).results())
                 .toList();
         var trailers = new LinkedHashMap<String, CommitMessage.CustomTrailer>();
-        for (Matcher action : trailerActions) {
+        for (var action : trailerActions) {
             if ("set".equals(action.group(1))) {
                 trailers.put(action.group(2), new CommitMessage.CustomTrailer(action.group(2), action.group(3)));
             } else if ("remove".equals(action.group(4))) {

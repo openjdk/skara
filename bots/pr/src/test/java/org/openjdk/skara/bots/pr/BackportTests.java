@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2020, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -27,6 +27,7 @@ import org.openjdk.skara.forge.*;
 import org.openjdk.skara.jcheck.ReviewersCheck;
 import org.openjdk.skara.test.*;
 import org.openjdk.skara.vcs.*;
+import org.openjdk.skara.vcs.openjdk.CommitMessage.CustomTrailer;
 import org.openjdk.skara.vcs.openjdk.CommitMessageParsers;
 
 import java.io.IOException;
@@ -139,7 +140,7 @@ class BackportTests {
     }
 
     @Test
-    void withSummary(TestInfo testInfo) throws IOException {
+    void withSummaryAndTrailers(TestInfo testInfo) throws IOException {
         try (var credentials = new HostCredentials(testInfo);
              var tempFolder = new TemporaryDirectory()) {
 
@@ -156,6 +157,11 @@ class BackportTests {
                     .censusRepo(censusBuilder.build())
                     .issueProject(issues)
                     .issuePRMap(new HashMap<>())
+                    .trailerConfigs(List.of(
+                            new TrailerCommand.TrailerConfig("Trailer-1", null, "First trailer",
+                                    TrailerCommand.TrailerType.SINGLE, List.of(Pattern.compile("one|updated"))),
+                            new TrailerCommand.TrailerConfig("Trailer-2", null, "Second trailer",
+                                    TrailerCommand.TrailerType.SINGLE, List.of(Pattern.compile("two")))))
                     .build();
 
             // Populate the projects repository
@@ -174,7 +180,11 @@ class BackportTests {
                                   "\n" +
                                   "This is a summary\n" +
                                   "\n" +
-                                  "Reviewed-by: integrationreviewer2";
+                                  "Reviewed-by: integrationreviewer2\n" +
+                                  "Trailer-1: one\n" +
+                                  "Trailer-2: two\n" +
+                                  "Trailer-1: invalid\n" +
+                                  "AI: generated";
             var releaseHash = localRepo.commit(originalMessage, "integrationcommitter1", "integrationcommitter1@openjdk.org");
             localRepo.push(releaseHash, author.authenticatedUrl(), "refs/heads/release", true);
 
@@ -197,6 +207,13 @@ class BackportTests {
             assertTrue(backportComment.contains("<!-- backport " + releaseHash.hex() + " -->"));
             assertEquals(issue1Number + ": An issue", pr.store().title());
             assertTrue(pr.store().labelNames().contains("backport"));
+
+            var botUser = integrator.forge().currentUser();
+            assertEquals(List.of(new CustomTrailer("Trailer-1", "one"), new CustomTrailer("Trailer-2", "two")),
+                    Trailers.trailers(botUser, List.of(comments.get(1))));
+
+            pr.addComment("/trailer set Trailer-1 updated\n/trailer remove Trailer-2");
+            TestBotRunner.runPeriodicItems(bot);
 
             // Approve PR and re-run bot
             var prAsReviewer = reviewer.pullRequest(pr.id());
@@ -235,6 +252,7 @@ class BackportTests {
             assertEquals(List.of("integrationreviewer3"), message.reviewers());
             assertEquals(Optional.of(releaseHash), message.original());
             assertEquals(List.of("This is a summary"), message.summaries());
+            assertEquals(List.of(new CustomTrailer("Trailer-1", "updated")), message.customTrailers());
             assertEquals(List.of(), message.contributors());
             assertEquals(List.of(), message.additional());
         }
