@@ -695,6 +695,7 @@ class CheckWorkItem extends PullRequestWorkItem {
                     }
 
                     var hasTrailers = false;
+                    // If the PR is updated with a different backport title, previously inherited trailers are retained.
                     for (var trailer : message.customTrailers()) {
                         if (bot.trailerConfigs().stream().anyMatch(config -> config.key().equals(trailer.key())
                                 && TrailerCommand.isValidValue(config, trailer.value()))) {
