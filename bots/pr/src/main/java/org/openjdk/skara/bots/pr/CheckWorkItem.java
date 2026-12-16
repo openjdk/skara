@@ -694,12 +694,24 @@ class CheckWorkItem extends PullRequestWorkItem {
                         comment.add(Summary.setSummaryMarker(String.join("\n", summary)));
                     }
 
+                    var hasTrailers = false;
+                    for (var trailer : message.customTrailers()) {
+                        if (bot.trailerConfigs().stream().anyMatch(config -> config.key().equals(trailer.key())
+                                && TrailerCommand.isValidValue(config, trailer.value()))) {
+                            comment.add(Trailers.setTrailerMarker(trailer.key(), trailer.value()));
+                            hasTrailers = true;
+                        }
+                    }
+
                     var text = "This backport pull request has now been updated with issue";
                     if (issues.size() > 1) {
                         text += "s";
                     }
                     if (!summary.isEmpty()) {
-                        text += " and summary";
+                        text += hasTrailers ? ", summary" : " and summary";
+                    }
+                    if (hasTrailers) {
+                        text += " and trailers";
                     }
                     text += " from the original [commit](" + commit.get().url() + ").";
                     comment.add(text);
