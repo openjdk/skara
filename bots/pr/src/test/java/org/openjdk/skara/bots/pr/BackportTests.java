@@ -1635,6 +1635,7 @@ class BackportTests {
             assertTrue(pr.store().labelNames().contains("backport"));
             // The backport is no longer clean as the release2 version of the change was different
             assertFalse(pr.store().labelNames().contains("clean"));
+            assertTrue(pr.store().body().contains("a_new_file.txt</code> — Changes differ from the original commit."));
             assertFirstCommentContains(pr, "This change is no longer ready for integration - check the PR body for details");
 
             // Approve PR and re-run bot
@@ -1721,6 +1722,11 @@ class BackportTests {
             var newFileSZ = localRepo.root().resolve("a_new_file2.txt");
             Files.writeString(newFileSZ, "hello2");
             localRepo.add(newFileSZ);
+            for (int i = 1; i <= 9; i++) {
+                var extra = localRepo.root().resolve("extra" + i + ".txt");
+                Files.writeString(extra, "extra");
+                localRepo.add(extra);
+            }
             var releaseHash2 =localRepo.commit(originalMessage, "integrationcommitter1", "integrationcommitter1@openjdk.org");
             localRepo.push(releaseHash2, author.authenticatedUrl(), "refs/heads/release", true);
 
@@ -1747,6 +1753,13 @@ class BackportTests {
             // The pr must not contain clean label
             assertFalse(pr.store().labelNames().contains("clean"));
 
+            var body = pr.store().body();
+            assertTrue(body.contains("a_new_file.txt</code> — Changed only in this pull request."));
+            assertTrue(body.contains("a_new_file2.txt</code> — Changed only in the original commit."));
+            assertTrue(body.contains("Showing 10 of 11 files with differences."));
+            assertTrue(body.contains("extra8.txt"));
+            assertFalse(body.contains("extra9.txt"));
+
             // correct the Backport original commit Hash
             pr.setTitle("Backport "+releaseHash.hex());
             TestBotRunner.runPeriodicItems(bot);
@@ -1757,6 +1770,7 @@ class BackportTests {
             assertTrue(pr.store().labelNames().contains("backport"));
             // The pr must contain clean label
             assertTrue(pr.store().labelNames().contains("clean"));
+            assertFalse(pr.store().body().contains("### Backport"));
 
             // Approve PR and re-run bot
             var prAsReviewer = reviewer.pullRequest(pr.id());

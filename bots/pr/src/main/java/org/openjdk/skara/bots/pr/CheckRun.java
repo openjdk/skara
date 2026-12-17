@@ -81,6 +81,7 @@ class CheckRun {
     protected static final String CSR_PROCESS_LINK = "https://wiki.openjdk.org/display/csr/Main";
     private static final Path JCHECK_CONF_PATH = Path.of(".jcheck", "conf");
     private static final int MESSAGE_LIMIT = 50;
+    private static final int BACKPORT_FILE_LIMIT = 10;
     private final Set<String> newLabels;
     private final boolean reviewCleanBackport;
     private final List<String> requiredCheckedLines;
@@ -88,6 +89,7 @@ class CheckRun {
     private final boolean reviewersCommandIssuedByUser;
     private final ReviewCoverage reviewCoverage;
 
+    private String backportStatus = "";
     private Duration expiresIn;
     // Only set if approval is configured for the repo
     private String realTargetRef;
@@ -542,7 +544,8 @@ class CheckRun {
             addDiffTooLargeWarning();
             return false;
         }
-        var isClean = DiffComparator.areFuzzyEqual(backportDiff, prDiff);
+        var differences = DiffComparator.fuzzyDifferences(backportDiff, prDiff);
+        var isClean = differences.isEmpty();
         var hasCleanLabel = labels.contains("clean");
         if (isClean && !hasCleanLabel) {
             log.info("Adding label clean");
@@ -555,12 +558,35 @@ class CheckRun {
                 .filter(c -> c.author().equals(botUser))
                 .anyMatch(c -> c.body().contains("This backport pull request is now marked as clean"));
 
-        if (!isCleanLabelManuallyAdded && !isClean && hasCleanLabel) {
+        if (isClean || isCleanLabelManuallyAdded) {
+            return true;
+        }
+
+        backportStatus = formatBackportStatus(differences);
+        if (hasCleanLabel) {
             log.info("Removing label clean");
             pr.removeLabel("clean");
         }
+        return false;
+    }
 
-        return isClean || isCleanLabelManuallyAdded;
+    private String formatBackportStatus(Map<String, DiffComparator.Difference> differences) {
+        var status = new StringBuilder("\n\n### Backport\n");
+        status.append("This backport was not automatically marked as clean due to the following differences:\n");
+        differences.entrySet().stream().limit(BACKPORT_FILE_LIMIT).forEach(entry -> {
+            var reason = switch (entry.getValue()) {
+                case ONLY_IN_FIRST -> "Changed only in the original commit.";
+                case ONLY_IN_SECOND -> "Changed only in this pull request.";
+                case MODIFIED -> "Changes differ from the original commit.";
+                case BINARY -> "Binary changes could not be compared.";
+            };
+            status.append("\n- <code>").append(BotUtils.escape(entry.getKey())).append("</code> — ").append(reason);
+        });
+        if (differences.size() > BACKPORT_FILE_LIMIT) {
+            status.append("\n\n*Showing ").append(BACKPORT_FILE_LIMIT).append(" of ").append(differences.size())
+                    .append(" files with differences.*");
+        }
+        return status.toString();
     }
 
     private void updateMergeClean(Commit commit) {
@@ -941,6 +967,8 @@ class CheckRun {
                 }
             }
         }
+
+        progressBody.append(backportStatus);
 
         // Generate Reviewers list for recognized users
         var recognizedReviews = activeReviews.stream()
