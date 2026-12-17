@@ -66,7 +66,6 @@ public class TestResults {
     private static Collection<Check> latestChecks(List<Check> checks) {
         var latestChecks = checks.stream()
                                  .filter(check -> !ignoredCheck(check.name()))
-                                 .filter(check -> check.status() != CheckStatus.CANCELLED)
                                  .sorted(Comparator.comparing(Check::startedAt, ZonedDateTime::compareTo))
                                  .collect(Collectors.toMap(Check::name, Function.identity(), (a, b) -> b, LinkedHashMap::new));
         return latestChecks.values();
@@ -103,6 +102,7 @@ public class TestResults {
                 if (flavorChecks != null) {
                     int failureCount = 0;
                     int pendingCount = 0;
+                    int cancelledCount = 0;
                     int successCount = 0;
                     var checkDetails = new ArrayList<String>();
                     String checkIcon = "";
@@ -115,6 +115,10 @@ public class TestResults {
                             case FAILURE:
                                 checkIcon = "❌ ";
                                 failureCount++;
+                                break;
+                            case CANCELLED:
+                                checkIcon = "🚫 ";
+                                cancelledCount++;
                                 break;
                             case SUCCESS:
                                 checkIcon = "✔️ ";
@@ -136,13 +140,17 @@ public class TestResults {
                                                       .filter(Optional::isPresent)
                                                       .map(Optional::get)
                                                       .max(ZonedDateTime::compareTo);
-                    int total = failureCount + pendingCount + successCount;
+                    int total = failureCount + pendingCount + cancelledCount + successCount;
                     if (pendingCount > 0) {
                         checkBuilder.title(pendingCount + "/" + total + " running");
                         ret.add(checkBuilder.build());
                     } else if (failureCount > 0) {
                         checkBuilder.title(failureCount + "/" + total + " failed");
                         lastCompletedAt.ifPresentOrElse(ca -> checkBuilder.complete(false, ca), () -> checkBuilder.complete(false));
+                        ret.add(checkBuilder.build());
+                    } else if (cancelledCount > 0) {
+                        checkBuilder.title(cancelledCount + "/" + total + " cancelled");
+                        lastCompletedAt.ifPresentOrElse(checkBuilder::cancel, checkBuilder::cancel);
                         ret.add(checkBuilder.build());
                     } else if (successCount > 0) {
                         checkBuilder.title(successCount + "/" + total + " passed");
