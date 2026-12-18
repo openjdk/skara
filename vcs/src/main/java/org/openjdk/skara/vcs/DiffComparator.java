@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020, 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2020, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -32,7 +32,18 @@ public class DiffComparator {
             \\+(.)*Copyright \\(c\\) (?:\\d|\\s|,)* Oracle and/or its affiliates\\. All rights reserved\\.
             """);
 
+    public enum Difference {
+        ONLY_IN_FIRST,
+        ONLY_IN_SECOND,
+        MODIFIED,
+        BINARY
+    }
+
     public static boolean areFuzzyEqual(Diff a, Diff b) {
+        return fuzzyDifferences(a, b).isEmpty();
+    }
+
+    public static Map<String, Difference> fuzzyDifferences(Diff a, Diff b) {
         var aPatches = new HashMap<String, Patch>();
         for (var patch : a.patches()) {
             aPatches.put(patch.toString(), patch);
@@ -42,29 +53,22 @@ public class DiffComparator {
             bPatches.put(patch.toString(), patch);
         }
 
-        if (aPatches.size() != bPatches.size()) {
-            return false;
-        }
-        var onlyInA = new HashSet<>(aPatches.keySet());
-        onlyInA.removeAll(bPatches.keySet());
-        if (!onlyInA.isEmpty()) {
-            return false;
-        }
-        var onlyInB = new HashSet<>(bPatches.keySet());
-        onlyInB.removeAll(aPatches.keySet());
-        if (!onlyInB.isEmpty()) {
-            return false;
-        }
-
-        for (var key : aPatches.keySet()) {
-            var aPatch = aPatches.get(key).asTextualPatch();
-            var bPatch = bPatches.get(key).asTextualPatch();
-            if (!areFuzzyEqual(aPatch, bPatch)) {
-                return false;
+        var differences = new TreeMap<String, Difference>();
+        for (var entry : aPatches.entrySet()) {
+            var aPatch = entry.getValue();
+            var bPatch = bPatches.remove(entry.getKey());
+            if (bPatch == null) {
+                differences.put(entry.getKey(), Difference.ONLY_IN_FIRST);
+            } else if (aPatch.isBinary() || bPatch.isBinary()) {
+                differences.put(entry.getKey(), Difference.BINARY);
+            } else if (!areFuzzyEqual(aPatch, bPatch)) {
+                differences.put(entry.getKey(), Difference.MODIFIED);
             }
         }
-
-        return true;
+        for (var key : bPatches.keySet()) {
+            differences.put(key, Difference.ONLY_IN_SECOND);
+        }
+        return differences;
     }
 
     private static boolean areFuzzyEqual(Patch a, Patch b) {

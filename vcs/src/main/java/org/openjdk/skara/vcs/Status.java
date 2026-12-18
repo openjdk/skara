@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2018, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -164,9 +164,9 @@ public class Status {
             case FILE_TYPE_CHANGED:
                 return "T";
             case RENAMED:
-                return "R" + score;
+                return score < 0 ? "R" : "R" + score;
             case COPIED:
-                return "C" + score;
+                return score < 0 ? "C" : "C" + score;
             default:
                 throw new IllegalStateException("Invalid operation: " + op);
         }
