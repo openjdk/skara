@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2018, 2026, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -2720,6 +2720,32 @@ public class RepositoryTests {
             // Lightweight tags can't be annotated
             assertEquals(Optional.empty(), repo.annotate(tag));
         }
+    }
+
+    @Test
+    void formatRenameAndCopyScores() {
+        assertEquals("R", Status.from('R').toString());
+        assertEquals("C", Status.from('C').toString());
+        assertEquals("R100", Status.from("R100").toString());
+        assertEquals("C0", Status.from("C0").toString());
+    }
+
+    @Test
+    void compareRenameWithDeleteAndAdd() {
+        var oldPath = Path.of("Old.java");
+        var newPath = Path.of("New.java");
+        var type = FileType.fromOctal("100644");
+        var hash = Hash.zero();
+        var rename = new TextualPatch(oldPath, type, hash, newPath, type, hash, Status.from('R'), List.of());
+        var delete = new TextualPatch(oldPath, type, hash, null, null, hash, Status.from('D'), List.of());
+        var add = new TextualPatch(null, null, hash, newPath, type, hash, Status.from('A'), List.of());
+
+        var original = new Diff(hash, hash, List.of(rename));
+        var backport = new Diff(hash, hash, List.of(delete, add));
+        assertEquals(Map.of("R Old.java -> New.java", DiffComparator.Difference.ONLY_IN_FIRST,
+                            "D Old.java", DiffComparator.Difference.ONLY_IN_SECOND,
+                            "A New.java", DiffComparator.Difference.ONLY_IN_SECOND),
+                     DiffComparator.fuzzyDifferences(original, backport));
     }
 
     @ParameterizedTest

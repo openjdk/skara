@@ -58,22 +58,17 @@ public class DiffComparator {
             var aPatch = entry.getValue();
             var bPatch = bPatches.remove(entry.getKey());
             if (bPatch == null) {
-                differences.put(path(aPatch), Difference.ONLY_IN_FIRST);
+                differences.put(entry.getKey(), Difference.ONLY_IN_FIRST);
             } else if (aPatch.isBinary() || bPatch.isBinary()) {
-                differences.put(path(aPatch), Difference.BINARY);
+                differences.put(entry.getKey(), Difference.BINARY);
             } else if (!areFuzzyEqual(aPatch, bPatch)) {
-                differences.put(path(aPatch), Difference.MODIFIED);
+                differences.put(entry.getKey(), Difference.MODIFIED);
             }
         }
-        for (var patch : bPatches.values()) {
-            // Different patch statuses can refer to the same file.
-            differences.merge(path(patch), Difference.ONLY_IN_SECOND, (aDiff, bDiff) -> Difference.MODIFIED);
+        for (var key : bPatches.keySet()) {
+            differences.put(key, Difference.ONLY_IN_SECOND);
         }
         return differences;
-    }
-
-    private static String path(Patch patch) {
-        return patch.target().path().or(() -> patch.source().path()).orElseThrow().toString();
     }
 
     private static boolean areFuzzyEqual(Patch a, Patch b) {

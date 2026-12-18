@@ -1635,7 +1635,7 @@ class BackportTests {
             assertTrue(pr.store().labelNames().contains("backport"));
             // The backport is no longer clean as the release2 version of the change was different
             assertFalse(pr.store().labelNames().contains("clean"));
-            assertTrue(pr.store().body().contains("a_new_file.txt</code> — Changes differ from the original commit."));
+            assertTrue(pr.store().body().contains("` A a_new_file.txt ` — Changes differ from the original commit."));
             assertFirstCommentContains(pr, "This change is no longer ready for integration - check the PR body for details");
 
             // Approve PR and re-run bot
@@ -1719,7 +1719,7 @@ class BackportTests {
             var releaseHash = localRepo.commit(originalMessage, "integrationcommitter1", "integrationcommitter1@openjdk.org");
             localRepo.push(releaseHash, author.authenticatedUrl(), "refs/heads/release", true);
 
-            var newFileSZ = localRepo.root().resolve("a_new_file2.txt");
+            var newFileSZ = localRepo.root().resolve("__file__`.txt");
             Files.writeString(newFileSZ, "hello2");
             localRepo.add(newFileSZ);
             for (int i = 1; i <= 9; i++) {
@@ -1754,9 +1754,9 @@ class BackportTests {
             assertFalse(pr.store().labelNames().contains("clean"));
 
             var body = pr.store().body();
-            assertTrue(body.contains("a_new_file.txt</code> — Changed only in this pull request."));
-            assertTrue(body.contains("a_new_file2.txt</code> — Changed only in the original commit."));
-            assertTrue(body.contains("Showing 10 of 11 files with differences."));
+            assertTrue(body.contains("` A a_new_file.txt ` — Changed only in this pull request."));
+            assertTrue(body.contains("`` A __file__`.txt `` — Changed only in the original commit."));
+            assertTrue(body.contains("Showing 10 of 11 differences."));
             assertTrue(body.contains("extra8.txt"));
             assertFalse(body.contains("extra9.txt"));
 
