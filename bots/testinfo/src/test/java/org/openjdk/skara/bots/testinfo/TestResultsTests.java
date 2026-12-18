@@ -196,10 +196,11 @@ public class TestResultsTests {
         var check2 = CheckBuilder.create("Post-process artifacts", Hash.zero())
                                  .build();
         var check3 = CheckBuilder.create("Linux x64", Hash.zero())
-                                 .cancel()
+                                 .startedAt(baseStartedAt)
+                                 .cancel(baseStartedAt.plusSeconds(10))
                                  .build();
         var summary = TestResults.summarize(List.of(check1, check2, check3));
-        assertTrue(summary.isEmpty());
+        assertEquals(Set.of("CANCELLED##Linux x64 - Build / test##1/1 cancelled##🚫 Linux x64##0##10"), checkAsString(summary));
     }
 
     @Test
